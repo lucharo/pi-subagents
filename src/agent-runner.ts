@@ -973,7 +973,10 @@ export function askChildResources(
 // parent's own note ("switch the app tool group on…") that may not hold for the child, which gets its own:
 // `withoutHandedNotes` takes those out first. On globalThis, so a child that imports this module afresh (a worktree
 // subagent) still knows its parent's note.
-const handedNotes: Set<string> = ((globalThis as Record<symbol, unknown>)[Symbol.for("pi-subagents.handed-notes")] ??= new Set<string>()) as Set<string>;
+const HANDED_NOTES_KEY = Symbol.for("pi-subagents:handed-notes");
+const registry = globalThis as Record<symbol, unknown>;
+if (!(registry[HANDED_NOTES_KEY] instanceof Set)) registry[HANDED_NOTES_KEY] = new Set<string>();
+const handedNotes = registry[HANDED_NOTES_KEY] as Set<string>;
 
 /** `prompt` without any note a listener handed a child (each as the paragraph it was appended as). */
 export function withoutHandedNotes(prompt: string, notes: Iterable<string> = handedNotes): string {
