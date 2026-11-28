@@ -17,13 +17,15 @@ thenewcomputer/fluide-plugins#1419 for the size and the filter.
 
 ## Should the fork's fixes go back upstream?
 
-**Short answer (proposed, after fluide's launch):** Yes. Each change we upstream is one less conflict at the next sync,
-and the v0.26.3 sync had 20 files in conflict. #24 lists the candidates in order, starting with the workflow stall check
-and fail-fast results. Upstream's CONTRIBUTING asks for an issue before any non-trivial PR, written in the contributor's
-own words, so each one starts as an issue the maintainer files himself. Until then `fluide` takes upstream through merge
-commits and is never rewritten, so every commit fluide pins stays reachable.
+**Short answer:** Yes, and it has started. Each change we upstream is one less conflict at the next sync, and the
+v0.26.3 sync had 20 files in conflict. Upstream's CONTRIBUTING asks for an issue before any non-trivial PR, in the
+contributor's own voice, and no edits to `CHANGELOG.md`. So five fixes went up as one issue,
+[tintinweb/pi-subagents#485](https://github.com/tintinweb/pi-subagents/issues/485) (27 Nov 2026), asking which the
+maintainer wants as PRs. Each fix waits on a `prep/*` branch here, cut from upstream master. #24's last comment says
+which branch becomes which PR. `fluide` keeps taking upstream through merge commits and is never rewritten, so every
+commit fluide pins stays reachable.
 
-Sources: #24; upstream's CONTRIBUTING.md; #23.
+Sources: #24; tintinweb/pi-subagents#485; upstream's CONTRIBUTING.md; #23.
 
 ## Which Pi version does the fluide line need? Do we still run Pi 0.84?
 
