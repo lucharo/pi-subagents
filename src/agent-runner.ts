@@ -969,6 +969,27 @@ export function askChildResources(
   return Object.keys(out).length ? out : undefined;
 }
 
+// The `promptNote` appended to each child's prompt, by the child's session id. A nested child inherits its parent's
+// prompt, which ends that parent's own text with the parent's note ("switch the app tool group on…"); that note may not
+// hold for the child, which gets its own, so `withoutOwnNote` takes it out first. On globalThis, so a child that
+// imports this module afresh (a worktree subagent) still knows its parent's note.
+const NOTES_KEY = Symbol.for("pi-subagents:prompt-notes");
+const registry = globalThis as Record<symbol, unknown>;
+if (!(registry[NOTES_KEY] instanceof Map)) registry[NOTES_KEY] = new Map<string, string>();
+const notesBySession = registry[NOTES_KEY] as Map<string, string>;
+
+/** `prompt` without the last paragraph that is exactly `note`: the one appended to it. Identical text earlier in the
+ * prompt (the parent's own instructions) stays. */
+export function withoutOwnNote(prompt: string, note: string | undefined): string {
+  if (!note) return prompt;
+  const para = `\n\n${note}`;
+  for (let at = prompt.lastIndexOf(para); at >= 0; at = at > 0 ? prompt.lastIndexOf(para, at - 1) : -1) {
+    const after = at + para.length;
+    if (after === prompt.length || prompt[after] === "\n") return prompt.slice(0, at) + prompt.slice(after);
+  }
+  return prompt;
+}
+
 // The prompt options of each parent's current run, as its before_agent_start handlers left them. Other extensions add
 // rule bullets for a tool there, per run (pi-x-session-messaging's spawn_session tip), which `getAllTools()` never shows.
 // Pi hands every handler the same options object for a run, so the reference kept here sees their later changes too.
@@ -1078,7 +1099,9 @@ export async function runAgent(
   // per-tool rule bullets it was rendered from: both before the first await, so a
   // later parent run cannot change either while the child starts. No run in
   // progress: {} (each tool's own bullets).
-  const parentSystemPrompt = inheritableParentPrompt(ctx.getSystemPrompt(), ctx.cwd);
+  let parentNote: string | undefined;
+  try { parentNote = notesBySession.get(ctx.sessionManager?.getSessionId?.() ?? ""); } catch { parentNote = undefined; }
+  const parentSystemPrompt = withoutOwnNote(inheritableParentPrompt(ctx.getSystemPrompt(), ctx.cwd), parentNote);
   const parentRunGuidelines = snapshotRunGuidelines(options.pi) ?? {};
 
   const env = await detectEnv(options.pi, effectiveCwd);
@@ -1578,6 +1601,9 @@ export async function runAgent(
           parentSession: parentSessionFile,
         })
       : SessionManager.inMemory(effectiveCwd);
+  if (hooked?.promptNote) {
+    try { notesBySession.set(sessionManager.getSessionId(), hooked.promptNote); } catch { /* no id: its children keep the note */ }
+  }
 
   // Pi 0.80.8 replaced createAgentSession's modelRegistry option with
   // modelRuntime, but ExtensionContext still exposes only the registry facade.
