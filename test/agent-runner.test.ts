@@ -167,7 +167,7 @@ import {
   setRememberAgents,
   snapshotRunGuidelines,
   trackRunPromptOptions,
-  withoutHandedNotes,
+  withoutOwnNote,
 } from "../src/agent-runner.js";
 import { setCacheRetention } from "../src/cache-retention.js";
 import { stripLackedToolLines } from "../src/prompts.js";
@@ -411,30 +411,42 @@ describe("agent-runner final output capture", () => {
   it("a nested child inherits its parent's prompt without the parent's own promptNote, and gets only its own", async () => {
     const { buildAgentPrompt } = await import("../src/prompts.js");
     const notes = ["Skills are not listed here: switch the app tool group on with tool_groups, then use the skills tool.", "Skills are not listed here: use the skills tool."];
-    let next = 0;
-    const listener = { events: { emit(channel: string, data: any) { if (channel === "subagents:child-resources") data.promptNote = notes[next]; } } } as any;
-    const append = () => vi.mocked(getAgentConfig).mockReturnValueOnce(makeAgentConfig({ promptMode: "append", systemPrompt: "" }));
+    let next: string | undefined = notes[0];
+    const listener = { events: { emit(channel: string, data: any) { if (channel === "subagents:child-resources" && next) data.promptNote = next; } } } as any;
+    const append = () => {
+      vi.mocked(getAgentConfig).mockReturnValueOnce(makeAgentConfig({ promptMode: "append", systemPrompt: "" }));
+      vi.mocked(getConfig).mockReturnValueOnce(makeConfig({ skills: true, promptMode: "append" }));
+    };
     createAgentSession.mockResolvedValue({ session: createSession("OK").session });
-    // the parent subagent: started with the first note
-    append(); vi.mocked(getConfig).mockReturnValueOnce(makeConfig({ skills: true, promptMode: "append" }));
-    await runAgent({ ...ctx, getSystemPrompt: vi.fn(() => "top") }, "general-purpose", "Do it", { pi: listener });
-    // its own child: the parent's prompt (as inheritableParentPrompt, mocked to pass through here, leaves it) holds the
-    // parent's note before its project context
-    next = 1;
-    const rendered = `preamble\n\n${notes[0]}\n\n<project_context>\nRules.\n</project_context>`;
-    append(); vi.mocked(getConfig).mockReturnValueOnce(makeConfig({ skills: true, promptMode: "append" }));
-    await runAgent({ ...ctx, getSystemPrompt: vi.fn(() => rendered) }, "general-purpose", "Do it", { pi: listener });
-    expect(vi.mocked(buildAgentPrompt).mock.lastCall![3]).toBe("preamble\n\n<project_context>\nRules.\n</project_context>");
+    // the top session's instructions happen to hold the same sentence as the first note
+    const top = `preamble\n\n${notes[0]}\n\n<project_context>\nRules.\n</project_context>`;
+    // subagent A, started with the first note, in a session whose id is sub-a
+    sessionManagerCreate.mockImplementationOnce(() => ({ kind: "persistent-session-manager", getSessionId: () => "sub-a" }) as any);
+    append();
+    await runAgent({ ...ctx, getSystemPrompt: vi.fn(() => top) }, "general-purpose", "Do it", { pi: listener });
+    expect(sessionManagerCreate).toHaveBeenCalledTimes(1);
+    // A's own child: A's prompt (as inheritableParentPrompt, mocked to pass through here, leaves it) ends A's own
+    // text with A's note, before its project context
+    next = notes[1];
+    const ofA = `preamble\n\n${notes[0]}\n\n<project_context>\nRules.\n</project_context>\n\n${notes[0]}\n\n<project_context>\nMore.\n</project_context>`;
+    append();
+    await runAgent({ ...ctx, sessionManager: { ...ctx.sessionManager, getSessionId: () => "sub-a" }, getSystemPrompt: vi.fn(() => ofA) }, "general-purpose", "Do it", { pi: listener });
+    expect(vi.mocked(buildAgentPrompt).mock.lastCall![3]).toBe(`preamble\n\n${notes[0]}\n\n<project_context>\nRules.\n</project_context>\n\n<project_context>\nMore.\n</project_context>`);
     const prompt = defaultResourceLoaderCtor.mock.lastCall![0].systemPromptOverride(undefined);
     expect(prompt.endsWith(`\n\n${notes[1]}`)).toBe(true);
-    expect(prompt).not.toContain(notes[0]);
+    // a sibling the top session starts with no note: the top's own instructions stay whole
+    next = undefined;
+    append();
+    await runAgent({ ...ctx, getSystemPrompt: vi.fn(() => top) }, "general-purpose", "Do it", { pi: listener });
+    expect(vi.mocked(buildAgentPrompt).mock.lastCall![3]).toBe(top);
   });
 
-  it("withoutHandedNotes takes out each note as the paragraph it was appended as, and nothing else", () => {
+  it("withoutOwnNote takes out the last paragraph that is exactly the note, and nothing else", () => {
     const note = "Use the skills tool (action search).";
-    expect(withoutHandedNotes(`a\n\n${note}\n\nb\n\n${note}`, [note])).toBe("a\n\nb");
-    expect(withoutHandedNotes(`a\n\n${note} and more`, [note])).toBe(`a\n\n${note} and more`);
-    expect(withoutHandedNotes(`a ${note}`, [note])).toBe(`a ${note}`);
+    expect(withoutOwnNote(`a\n\n${note}\n\nb\n\n${note}`, note)).toBe(`a\n\n${note}\n\nb`);
+    expect(withoutOwnNote(`a\n\n${note}\n\nb\n\n${note} and more`, note)).toBe("a\n\nb\n\n" + `${note} and more`);
+    expect(withoutOwnNote(`a ${note}`, note)).toBe(`a ${note}`);
+    expect(withoutOwnNote(`a\n\n${note}`, undefined)).toBe(`a\n\n${note}`);
   });
 
   it("an append-mode child's prompt drops the tool lines and rule bullets of parent tools it does not have", async () => {
