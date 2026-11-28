@@ -969,6 +969,19 @@ export function askChildResources(
   return Object.keys(out).length ? out : undefined;
 }
 
+// Every `promptNote` appended to a child's prompt. A nested child inherits its parent's prompt, which holds the
+// parent's own note ("switch the app tool group on…") that may not hold for the child, which gets its own:
+// `withoutHandedNotes` takes those out first. On globalThis, so a child that imports this module afresh (a worktree
+// subagent) still knows its parent's note.
+const handedNotes: Set<string> = ((globalThis as Record<symbol, unknown>)[Symbol.for("pi-subagents.handed-notes")] ??= new Set<string>()) as Set<string>;
+
+/** `prompt` without any note a listener handed a child (each as the paragraph it was appended as). */
+export function withoutHandedNotes(prompt: string, notes: Iterable<string> = handedNotes): string {
+  let out = prompt;
+  for (const note of notes) out = out.replace(new RegExp(`\\n\\n${note.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=\\n|$)`, "g"), "");
+  return out;
+}
+
 // The prompt options of each parent's current run, as its before_agent_start handlers left them. Other extensions add
 // rule bullets for a tool there, per run (pi-x-session-messaging's spawn_session tip), which `getAllTools()` never shows.
 // Pi hands every handler the same options object for a run, so the reference kept here sees their later changes too.
@@ -1078,7 +1091,7 @@ export async function runAgent(
   // per-tool rule bullets it was rendered from: both before the first await, so a
   // later parent run cannot change either while the child starts. No run in
   // progress: {} (each tool's own bullets).
-  const parentSystemPrompt = inheritableParentPrompt(ctx.getSystemPrompt(), ctx.cwd);
+  const parentSystemPrompt = withoutHandedNotes(inheritableParentPrompt(ctx.getSystemPrompt(), ctx.cwd));
   const parentRunGuidelines = snapshotRunGuidelines(options.pi) ?? {};
 
   const env = await detectEnv(options.pi, effectiveCwd);
@@ -1217,7 +1230,10 @@ export async function runAgent(
     if (!fallback) throw new Error(`No fallback config available for unknown type "${type}"`);
     systemPrompt = buildAgentPrompt({ ...fallback, name: type }, effectiveCwd, env, parentSystemPrompt, extras);
   }
-  if (hooked?.promptNote) systemPrompt += `\n\n${hooked.promptNote}`;
+  if (hooked?.promptNote) {
+    handedNotes.add(hooked.promptNote);
+    systemPrompt += `\n\n${hooked.promptNote}`;
+  }
 
   const agentDir = getAgentDir();
 
