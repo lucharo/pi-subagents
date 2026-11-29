@@ -12,6 +12,11 @@ import {
   setWorktreeIsolationEnabled,
 } from "../src/worktree.js";
 
+// Each test runs real git: a repo made per test, then up to about twenty git calls. On a loaded machine one call can
+// take a few hundred milliseconds, so several tests here took 5 to 7.5 s and the slowest timed out at vitest's 5 s
+// default. Give the file headroom; a genuine hang still fails, just later.
+vi.setConfig({ testTimeout: 30_000 });
+
 /**
  * Minimal stand-in for pi.exec(): runs the command for real, and — like the
  * host's implementation — REPORTS failure in the result instead of rejecting.
