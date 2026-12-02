@@ -11,12 +11,14 @@ The `workflow-authoring` skill (or the `SubagentWorkflow` tool description, whic
 
 - `args` takes real JSON: the array or object itself, inlined in the tool call. Write out the whole list, even at tens of KB.
 - The script has no filesystem, so a placeholder, a file path or `"see below"` reaches it as that literal value. When the data is too big to inline, write it into the script file as a `const` and run that file with `scriptPath`.
+- `args` can still reach the script as a JSON string, not the object you passed (2 Dec 2026, on a cluster node: a `{"mode":…}` object arrived as `"{\"mode\":…}"`). Parse it defensively in the first line, as below.
 - Validate `args` in the script's first lines and `throw` with a message naming what was wrong, before any `agent()` call:
 
 ```js
-const shards = args?.shards;
+const A = typeof args === "string" ? JSON.parse(args) : (args || {});
+const shards = A.shards;
 if (!shards || typeof shards !== "object" || !Object.values(shards).every(Array.isArray)) {
-  throw new Error(`args.shards must map shard name -> array of paths, got ${JSON.stringify(args).slice(0, 200)}`);
+  throw new Error(`args.shards must map shard name -> array of paths, got ${JSON.stringify(A).slice(0, 200)}`);
 }
 ```
 
