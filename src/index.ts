@@ -2628,13 +2628,36 @@ Terse command-style prompts produce shallow, generic work.
       },
     };
   }
+  /**
+   * A call on this activation after pi retired it (a reload or session
+   * replacement whose new activation registered no Agent of its own) fails in
+   * pi's words, which tell an extension author what went wrong but not the
+   * model or the user how to get Agent back. Said here in theirs.
+   */
+  function withStaleNote<T extends { execute: (...args: any[]) => any }>(tool: T): T {
+    return {
+      ...tool,
+      execute: async (...args: any[]) => {
+        try {
+          return await tool.execute(...args);
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          if (!/extension ctx is stale/i.test(message)) throw err;
+          throw new Error(
+            "The Agent tool this session holds was loaded before the session was reloaded, and that copy can no longer start agents. " +
+              "Reload the session again (/reload) or reopen it to get Agent back; get_subagent_result and steer_subagent still work meanwhile.",
+          );
+        }
+      },
+    };
+  }
   function registerToolReportingUsage(tool: any): void {
     pi.registerTool(withUsageReporting(tool));
   }
 
   // The mention path is handed THIS object, not the bare `agentTool` — see the
   // mention-clone header on why the clone must call the registered tool.
-  const registeredAgentTool = withUsageReporting(agentTool);
+  const registeredAgentTool = withStaleNote(withUsageReporting(agentTool));
   pi.registerTool(registeredAgentTool);
 
   // ---- Workflow tool ----
