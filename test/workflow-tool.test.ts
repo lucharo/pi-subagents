@@ -412,6 +412,15 @@ describe("createWorkflowHost — scopeModels", () => {
     expect(stub.spawnAndWait.mock.calls[0][4].model).toBe(ALLOWED);
   });
 
+  it("does not start a workflow child when its pinned provider lacks the model", async () => {
+    const stub = stubManager();
+    const ctx = scopedCtx({ modelRegistry: { ...modelRegistry, getAvailable: () => [ALLOWED] } });
+    const host = createWorkflowHost({ pi: {} as any, ctx, manager: stub.manager });
+    const result = await host.spawnAgent(request({ agentType: "pinned" }));
+    expect(result.error).toContain("anthropic/allowed-model");
+    expect(stub.spawnAndWait).not.toHaveBeenCalled();
+  });
+
   it("warns but still spawns when the agent file pinned the out-of-scope model", async () => {
     // User-authored config, not a choice the script made — the model folds into
     // `modelInput`, so keying `callerSupplied` off it would wrongly hard-error.

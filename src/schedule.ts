@@ -20,7 +20,7 @@ import { Cron } from "croner";
 import { nanoid } from "nanoid";
 import type { AgentManager } from "./agent-manager.js";
 import { normalizeMaxTurns } from "./agent-runner.js";
-import { resolveSpawnType } from "./agent-types.js";
+import { getAgentConfig, resolveSpawnType } from "./agent-types.js";
 import { resolveModel } from "./model-resolver.js";
 import type { ScheduleStore } from "./schedule-store.js";
 import type { IsolationMode, ScheduledSubagent, SubagentType, ThinkingLevel } from "./types.js";
@@ -228,15 +228,6 @@ export class SubagentScheduler {
 
     this.persist(id, { lastStatus: "running" });
 
-    // Resolve model at fire time — registry contents may have changed since the
-    // job was created (auth added/removed). Fall back silently to spawn-default
-    // if resolution fails; the spawn path handles undefined model gracefully.
-    let resolvedModel: any | undefined;
-    if (job.model) {
-      const r = resolveModel(job.model, ctx.modelRegistry);
-      if (typeof r !== "string") resolvedModel = r;
-    }
-
     let agentId: string;
     try {
       // Re-resolve at fire time against the registry as it stands. This does not
@@ -247,11 +238,15 @@ export class SubagentScheduler {
       // fire-time failure.
       const dispatch = resolveSpawnType(job.subagent_type);
       if (!dispatch.ok) throw new Error(dispatch.message);
+      // Check the effective pin now: the provider may have lost a model since scheduling.
+      const input = job.model ?? getAgentConfig(dispatch.type)?.model;
+      const model = input && resolveModel(input, ctx.modelRegistry, { prefer: ctx.model?.provider, family: true });
+      if (typeof model === "string" && input?.includes("/")) throw new Error(model);
       agentId = manager.spawn(pi, ctx, dispatch.type, job.prompt, {
         description: job.description,
         isBackground: true,
         bypassQueue: true,
-        model: resolvedModel,
+        model: typeof model === "string" ? undefined : model,
         maxTurns: job.max_turns,
         isolated: job.isolated,
         thinkingLevel: job.thinking,

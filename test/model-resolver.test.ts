@@ -23,6 +23,43 @@ function makeRegistry(models = MODELS, available?: typeof MODELS): ModelRegistry
 }
 
 describe("resolveModel", () => {
+  describe("provider boundaries", () => {
+    const local = { provider: "acp-codex", id: "default", name: "Default" };
+    const paid = { provider: "other", id: "gpt-6.3-astra", name: "Astra" };
+
+    it.each(["acp-codex", "missing"])("refuses %s instead of retrying the id elsewhere", provider => {
+      const result = resolveModel(`${provider}/${paid.id}`, makeRegistry([paid, local]), { prefer: paid.provider });
+      expect(result).toContain("Model not found");
+      expect(result).toContain(provider === local.provider ? "acp-codex/default" : "(none)");
+      expect(result).not.toContain("other/");
+    });
+
+    it("does not match a provider substring in another account", () => {
+      const reg = makeRegistry([{ ...paid, provider: "other-acp-codex" }, local]);
+      expect(resolveModel("acp-codex/astra", reg)).toContain("acp-codex/default");
+    });
+
+    it("keeps a named Claude login through the exact, asker and family steps", () => {
+      const named = { provider: "claude-code@work", id: "opus", name: "Opus" };
+      const other = { provider: "claude-code", id: "claude-opus-4-7", name: "Opus" };
+      expect(resolveModel("claude-code@work/claude-opus-4-7", makeRegistry([other, named]), { family: true })).toEqual(named);
+    });
+
+    it("rejects a models:resolve reply from another login", () => {
+      setModelAsker(({ id }) => ({ id, provider: "claude-code" }));
+      try {
+        expect(resolveModel("acp-codex/claude-sonnet-4-6", makeRegistry([local]), { family: true })).toContain("acp-codex/default");
+      } finally {
+        setModelAsker(undefined);
+      }
+    });
+
+    it("does not borrow a family alias from another provider", () => {
+      const reg = makeRegistry([local, { provider: "claude-code", id: "opus", name: "Opus" }]);
+      expect(resolveModel("acp-codex/claude-opus-4-7", reg, { family: true })).toContain("acp-codex/default");
+    });
+  });
+
   describe("exact match (provider/modelId)", () => {
     it("resolves exact provider/modelId", () => {
       const result = resolveModel("anthropic/claude-opus-4-6", makeRegistry());
@@ -288,7 +325,7 @@ describe("a Claude model with no sign-in of its own, on a Claude Code login", ()
     }
   });
 
-  it("with Claude Code's own list, the same model by id, saying only that its provider has no sign-in", () => {
+  it("with Claude Code's own list, the same model by id, without guessing sign-in status", () => {
     const LIST = [
       { id: "opus", name: "Opus 5.5", provider: "claude-code" },
       { id: "claude-opus-4-7", name: "Opus 4.7", provider: "claude-code" },
@@ -296,7 +333,7 @@ describe("a Claude model with no sign-in of its own, on a Claude Code login", ()
     ];
     const m = resolveModel("anthropic/claude-haiku-4-5", registry(LIST));
     expect(m).toMatchObject({ provider: "claude-code", id: "claude-haiku-4-5-20251001" });
-    expect(substitutionNote("anthropic/claude-haiku-4-5", m)).toBe('Note: "anthropic" has no sign-in here, so this ran on claude-code/claude-haiku-4-5-20251001.\n\n');
+    expect(substitutionNote("anthropic/claude-haiku-4-5", m)).toBe('Note: "anthropic" did not list this model, so this ran on claude-code/claude-haiku-4-5-20251001.\n\n');
     expect(resolveModel("claude-opus-4-7", registry(LIST))).toMatchObject({ provider: "claude-code", id: "claude-opus-4-7" });
   });
 
@@ -324,6 +361,24 @@ describe("a Claude model with no sign-in of its own, on a Claude Code login", ()
       { id: "claude-opus-4-6[1m]", name: "Opus 4.6 (1M context)", provider: "claude-code" },
       { id: "claude-haiku-4-5-20251001", name: "Haiku 4.5", provider: "claude-code" },
     ];
+
+    const gateway = { id: "claude-opus-4-1", name: "Opus 4.1", provider: "openrouter" };
+
+    it("takes an exact OpenRouter id before a fuzzy Claude Code neighbour", () => {
+      expect(resolveModel("anthropic/claude-opus-4-1", registry([...LIST, gateway]))).toEqual(gateway);
+    });
+
+    it("takes a listed portable version before asking another provider", () => {
+      setModelAsker(() => { throw new Error("asked despite a listed exact id"); });
+      expect(resolveModel("anthropic/claude-opus-4-1", registry([...LIST, gateway]), { family: true, prefer: "claude-code" })).toEqual(gateway);
+    });
+
+    it("breaks an exact portable tie in favour of the caller's provider", () => {
+      const local = { ...gateway, provider: "claude-code" };
+      const reg = registry([local, gateway]);
+      expect(resolveModel("anthropic/claude-opus-4-1", reg, { family: true, prefer: "openrouter" })).toEqual(gateway);
+      expect(resolveModel("anthropic/claude-opus-4-1", reg, { family: true, prefer: "claude-code" })).toEqual(local);
+    });
 
     it("asks the providers and runs exactly that id, before any neighbouring version", () => {
       const asked: any[] = [];

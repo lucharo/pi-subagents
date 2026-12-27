@@ -311,6 +311,24 @@ describe("Agent tool result — effective model", () => {
 });
 
 describe("Agent tool result — resume", () => {
+  it("keeps the live session's model when its agent file now names an unavailable provider", async () => {
+    pinnedAgent("model: anthropic/claude-haiku-4-5\n");
+    const kept = session("anthropic", "claude-haiku-4-5", "low");
+    vi.mocked(runAgent).mockImplementation(async (_c, _t, _p, options) => {
+      options?.onSessionCreated?.(kept);
+      return { responseText: "first", session: kept, aborted: false, steered: false } as never;
+    });
+    vi.mocked(resumeAgent).mockResolvedValue({ text: "continued" } as never);
+    const tool = agentTool();
+    const context = ctx();
+    const params = { prompt: "go", description: "original", subagent_type: "pinned", run_in_background: false };
+    const first = await tool.execute("start", params, undefined, vi.fn(), context);
+    pinnedAgent("model: acp-codex/unavailable\n");
+    const resumed = await tool.execute("resume", { ...params, prompt: "continue", resume: first.details.agentId }, undefined, vi.fn(), context);
+    expect(resumed.content[0].text).toContain("continued");
+    expect(resumed.details.modelName).toBe("haiku 4.5");
+  });
+
   it("renders the reopened session's settings, not the resume call's", async () => {
     // resumeAgent only prompts the existing session: model and thinking on a
     // resume call cannot take effect, so rendering them advertises a

@@ -4129,15 +4129,7 @@ describe("agent-runner abort signal forwarding", () => {
   });
 });
 
-// resolveDefaultModel picks the model a subagent runs on. Every failure here is
-// SILENT BY DESIGN: an unresolvable or unavailable `model:` deliberately falls
-// back to the parent's model rather than erroring, because a user's frontmatter
-// pin shouldn't hard-fail a spawn. That makes the availability filter untestable
-// through observed behavior — a broken check just means every model-pinned agent
-// quietly runs on the parent's model, costing whatever the parent costs.
-//
-// Exported for this (the file already exports normalizeMaxTurns/setGraceTurns
-// purely for test/agent-runner-settings.test.ts).
+// Agent pins must also hold on spawns that bypass the Agent tool.
 describe("resolveDefaultModel", () => {
   const parent = { provider: "anthropic", id: "parent-model" } as any;
   const haiku = { provider: "anthropic", id: "claude-haiku-4-5" } as any;
@@ -4156,12 +4148,9 @@ describe("resolveDefaultModel", () => {
       .toEqual({ provider: "anthropic", id: "claude-haiku-4-5" });
   });
 
-  it("falls back to the parent when the model is NOT in the available set", () => {
-    // The branch with teeth: without this filter the subagent is handed a model
-    // the user has no credentials for, and the failure surfaces as a runtime
-    // auth error from deep inside createAgentSession instead of a clean fallback.
+  it("refuses an unavailable provider even if find succeeds", () => {
     const r = registry([haiku]);
-    expect(resolveDefaultModel(parent, r, "openai/gpt-5")).toBe(parent);
+    expect(() => resolveDefaultModel(parent, r, "openai/gpt-5")).toThrow(/openai\/gpt-5/);
   });
 
   it("trusts `find` when the registry cannot enumerate availability", () => {
@@ -4171,9 +4160,9 @@ describe("resolveDefaultModel", () => {
       .toEqual({ provider: "anthropic", id: "claude-haiku-4-5" });
   });
 
-  it("falls back to the parent when the registry cannot find the model", () => {
+  it("refuses an unknown pin when the registry cannot enumerate models", () => {
     const r = { find: vi.fn(() => undefined), getAvailable: undefined };
-    expect(resolveDefaultModel(parent, r as any, "anthropic/nope")).toBe(parent);
+    expect(() => resolveDefaultModel(parent, r, "anthropic/nope")).toThrow(/anthropic\/nope/);
   });
 
   it("falls back to the parent for a model string with no provider prefix", () => {
@@ -4199,8 +4188,7 @@ describe("resolveDefaultModel", () => {
     const r = new Registry();
     expect(resolveDefaultModel(parent, r, "anthropic-vertex/claude-sonnet-4-6")).toBe(cc);
     expect(resolveDefaultModel({ provider: "claude-code@subscription", id: "opus" } as any, r, "anthropic-vertex/claude-sonnet-4-6")).toBe(sub);
-    // not a Claude model: the parent's, as before
-    expect(resolveDefaultModel(parent, r, "openai/gpt-5")).toBe(parent);
+    expect(() => resolveDefaultModel(parent, r, "openai/gpt-5")).toThrow(/openai\/gpt-5/);
   });
 
   it("returns the parent model when no model is configured", () => {

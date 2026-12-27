@@ -34,7 +34,7 @@ export function describeModel(
 
 /**
  * Resolve a model string to a Model instance.
- * Tries exact match first ("provider/modelId"), then fuzzy match against all available models.
+ * A named provider scopes every match, including aliases and provider replies.
  * Returns the Model on success, or an error message string on failure.
  */
 export interface ResolveOptions {
@@ -72,7 +72,7 @@ export function claudeFamily(input: string): string | undefined {
 
 /**
  * Why `model` was taken for `input` when it is not what the input names: a
- * provider the input named has no sign-in here (`anthropic/claude-haiku-4-5`
+ * different provider supplied the requested id (`anthropic/claude-haiku-4-5`
  * running on `claude-code/claude-haiku-4-5-20251001`), or no available model
  * has that id and another of the same Claude family stands in. Undefined when
  * the input picked the model itself. One line, for the start of a tool result.
@@ -94,7 +94,7 @@ export function substitutionNote(
     return `Note: no model "${input}" is available here, so this ran on ${model.provider}/${model.id}, the same Claude family (${family}).\n\n`;
   }
   if (namedOther) {
-    return `Note: "${input.slice(0, slash)}" has no sign-in here, so this ran on ${model.provider}/${model.id}.\n\n`;
+    return `Note: "${input.slice(0, slash)}" did not list this model, so this ran on ${model.provider}/${model.id}.\n\n`;
   }
   return undefined;
 }
@@ -104,47 +104,62 @@ export function resolveModel(
   registry: ModelRegistry,
   options: ResolveOptions = {},
 ): any | string {
-  // Available models (those with auth configured)
-  const all = (registry.getAvailable?.() ?? registry.getAll()) as ModelEntry[];
-  const availableSet = new Set(all.map(m => `${m.provider}/${m.id}`.toLowerCase()));
-
-  // 1. Exact match: "provider/modelId" — only if available (has auth)
-  const slashIdx = input.indexOf("/");
-  if (slashIdx !== -1) {
-    const provider = input.slice(0, slashIdx);
-    const modelId = input.slice(slashIdx + 1);
-    if (availableSet.has(input.toLowerCase())) {
-      const found = registry.find(provider, modelId);
-      if (found) return found;
-    }
+  const available = (registry.getAvailable?.() ?? registry.getAll()) as ModelEntry[];
+  const slash = input.indexOf("/");
+  const named = slash === -1 ? undefined : input.slice(0, slash);
+  const bare = input.slice(slash + 1);
+  const own = named === undefined ? available : available.filter(m => m.provider.toLowerCase() === named.toLowerCase());
+  const exact = named !== undefined && own.find(m => m.id === bare);
+  if (exact) {
+    const found = registry.find(exact.provider, exact.id);
+    if (found) return found;
   }
 
-  // 2. Fuzzy match against available models. Normalize separators so cosmetic
-  // punctuation differences still match — e.g. "claude-haiku-4.5" and
-  // "claude-haiku-4-5" (dot vs dash in the version) resolve to the same model.
-  const normalize = (s: string) => s.toLowerCase().replace(/\./g, "-");
-  const query = normalize(input);
+  // An Anthropic API pin with no available login is portable to Claude Code.
+  // Never treat a specific Claude Code login (or a misspelt provider) as portable.
+  const family = claudeFamily(input);
+  const portable = !own.length && family && /^(anthropic|anthropic-vertex)$/i.test(named ?? "");
+  const claudeCode = (provider: string) => /^claude-code(?:@.+)?$/i.test(provider);
+  const candidates = portable ? available.filter(m => claudeCode(m.provider)) : own;
+  const query = normalize(bare);
 
-  // 1b. A Claude model by its full id (with a version) is that model: the same
-  // id, or a dated snapshot of it, under any available provider (the named one,
-  // then the preferred one); else a provider that takes any Claude id runs it
-  // (Claude Code, through modelAsker). Only then the fuzzy steps, which would
-  // pick a neighbouring version ("claude-opus-4-1" → claude-opus-4-6).
-  const bareInput = slashIdx === -1 ? input : input.slice(slashIdx + 1);
-  if (options.family && claudeFamily(input) && /\d/.test(bareInput)) {
-    const named = slashIdx === -1 ? undefined : input.slice(0, slashIdx);
-    const asked = normalize(bareInput);
-    const same = all.filter(m => {
+  // A portable pin can also use an exact OpenRouter id. Consider all listed
+  // versions together before asking Claude Code or trying a fuzzy neighbour.
+  const askVersion = options.family && family && /\d/.test(bare);
+  if (portable || askVersion) {
+    const same = (portable ? available : candidates).filter(m => {
+      if (portable && !claudeCode(m.provider)) return m.provider === "openrouter" && m.id === bare;
       const id = normalize(m.id);
-      return id === asked || (id.startsWith(`${asked}-`) && /^-\d{8}$/.test(id.slice(asked.length)));
+      return id === query || (id.startsWith(query) && /^-\d{8}$/.test(id.slice(query.length)));
     });
-    const pick = same.find(m => m.provider === named) ?? same.find(m => m.provider === options.prefer) ?? same[0];
+    const pick = same.find(m => m.provider === options.prefer) ?? same[0];
     const found = pick && registry.find(pick.provider, pick.id);
     if (found) return found;
-    const asker = modelAsker?.({ id: bareInput, provider: named, prefer: options.prefer });
-    if (asker) return asker;
+  }
+  if (askVersion) {
+    const answer = modelAsker?.({ id: bare, provider: named, prefer: options.prefer });
+    if (answer && (named === undefined || answer.provider === named || (portable && claudeCode(answer.provider)))) return answer;
   }
 
+  const match = fuzzy(query, candidates, options.prefer, named === undefined);
+  if (match) {
+    const found = registry.find(match.provider, match.id);
+    if (found) return found;
+  }
+  if (options.family && family) {
+    const alias = fuzzy(family, candidates, options.prefer, false);
+    const found = alias && registry.find(alias.provider, alias.id);
+    if (found) return found;
+  }
+
+  const modelList = own.map(m => `  ${m.provider}/${m.id}`).sort().join("\n");
+  return `Model not found: "${input}".\n\nAvailable models${named === undefined ? "" : ` on ${named}`}:\n${modelList || "  (none)"}`;
+}
+
+const normalize = (s: string) => s.toLowerCase().replace(/\./g, "-");
+
+function fuzzy(query: string, all: ModelEntry[], prefer: string | undefined, includeProvider: boolean) {
+  if (!query && !includeProvider) return undefined;
   // Score each model: prefer exact id match > id contains > name contains > provider+id contains
   let bestMatch: ModelEntry | undefined;
   let bestScore = 0;
@@ -152,7 +167,7 @@ export function resolveModel(
   for (const m of all) {
     const id = normalize(m.id);
     const name = normalize(m.name);
-    const full = normalize(`${m.provider}/${m.id}`);
+    const full = includeProvider ? normalize(`${m.provider}/${m.id}`) : id;
 
     let score = 0;
     if (id === query || full === query) {
@@ -167,49 +182,18 @@ export function resolveModel(
       // undated registry id like "claude-haiku-4-5".
       query
         .split(/[\s\-/]+/)
-        .every(part => /^\d{8}$/.test(part) || id.includes(part) || name.includes(part) || m.provider.toLowerCase().includes(part))
+        .every(part => /^\d{8}$/.test(part) || id.includes(part) || name.includes(part) || (includeProvider && m.provider.toLowerCase().includes(part)))
     ) {
       score = 20; // all parts present somewhere
     }
 
     // A tie goes to the preferred provider (the parent session's).
-    const preferred = options.prefer && m.provider === options.prefer && bestMatch?.provider !== options.prefer;
+    const preferred = prefer && m.provider === prefer && bestMatch?.provider !== prefer;
     if (score > bestScore || (score > 0 && score === bestScore && preferred)) {
       bestScore = score;
       bestMatch = m;
     }
   }
 
-  if (bestMatch && bestScore >= 20) {
-    const found = registry.find(bestMatch.provider, bestMatch.id);
-    if (found) return found;
-  }
-
-  // 3. Provider fallback: a "provider/modelId" query that didn't match under the
-  // named provider (exact or fuzzy above) retries against all providers. The
-  // named provider is preferred when present; this only kicks in when it isn't,
-  // so the same model from another provider beats falling back to "inherit".
-  if (slashIdx !== -1) {
-    // (without the Claude steps: step 1b has asked for this id, and the family step runs once, below)
-    const bare = resolveModel(input.slice(slashIdx + 1), registry, { ...options, family: false });
-    if (typeof bare !== "string") return bare;
-  }
-
-  // 4. Family fallback: a Claude model no available provider has by that id
-  // (an Anthropic API id on a machine signed in only through Claude Code,
-  // whose list may carry just its aliases) runs on the same family's model
-  // where one is available: "claude-opus-4-7" → claude-code/opus. The caller
-  // says so with substitutionNote.
-  const family = options.family ? claudeFamily(input) : undefined;
-  if (family) {
-    const same = resolveModel(family, registry, options);
-    if (typeof same !== "string") return same;
-  }
-
-  // 4. No match — list available models
-  const modelList = all
-    .map(m => `  ${m.provider}/${m.id}`)
-    .sort()
-    .join("\n");
-  return `Model not found: "${input}".\n\nAvailable models:\n${modelList}`;
+  return bestMatch;
 }

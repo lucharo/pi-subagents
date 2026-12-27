@@ -132,10 +132,22 @@ describe("Agent tool — a pinned Claude model on a Claude Code login", () => {
     expect(text.startsWith('Note: no model "anthropic-vertex/claude-sonnet-4-6" is available here, so this ran on claude-code/sonnet, the same Claude family (sonnet).')).toBe(true);
   });
 
-  it("a pinned model that matches nothing still runs on the session's model, and now says so", async () => {
+  it("refuses an unavailable agent pin instead of inheriting the session's model", async () => {
     const { ranOn, text } = await runPinned("google/gemini-2.5-pro");
-    expect(ranOn).toMatchObject({ provider: "azure-openai-responses", id: "gpt-5.4" });
-    expect(text.startsWith('Note: no model "google/gemini-2.5-pro" is available here, so this ran on the session\'s model, azure-openai-responses/gpt-5.4.')).toBe(true);
+    expect(ranOn).toBeUndefined();
+    expect(text).toContain('Model not found: "google/gemini-2.5-pro"');
+  });
+
+  it("refuses a caller's model instead of using the same id on the parent account", async () => {
+    const context = ctx();
+    const models = [...MODELS, { provider: "acp-codex", id: "default", name: "Default" }];
+    context.modelRegistry.getAvailable = () => models;
+    vi.mocked(runAgent).mockClear();
+    const result = await agentTool().execute("tc-provider", {
+      prompt: "go", description: "d", subagent_type: "general-purpose", model: "acp-codex/gpt-5.4", run_in_background: false,
+    }, undefined, vi.fn(), context);
+    expect(result.content[0].text).toContain("acp-codex/default");
+    expect(runAgent).not.toHaveBeenCalled();
   });
 
   it("any Claude model id runs as that exact model on the Claude Code login, when Claude Code answers for it", async () => {
@@ -146,7 +158,7 @@ describe("Agent tool — a pinned Claude model on a Claude Code login", () => {
     });
     expect(asked).toEqual([{ id: "claude-opus-4-1", provider: "anthropic", prefer: "azure-openai-responses" }]);
     expect(ranOn).toMatchObject({ provider: "claude-code", id: "claude-opus-4-1" });
-    expect(text.startsWith('Note: "anthropic" has no sign-in here, so this ran on claude-code/claude-opus-4-1.')).toBe(true);
+    expect(text.startsWith('Note: "anthropic" did not list this model, so this ran on claude-code/claude-opus-4-1.')).toBe(true);
   });
 
   it("a background call says so too, at the start of its started-in-background result", async () => {

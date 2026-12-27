@@ -2063,21 +2063,20 @@ Terse command-style prompts produce shallow, generic work.
         defaultRunInBackground: getBackgroundByDefault(),
       });
 
-      // Resolve model from agent config first; tool-call params only fill gaps.
-      // A reopen resolves none: runAgent leaves the model and thinking level to
-      // the reopened session, which restores the ones the agent ran with. The
-      // agent file and the parent would both override them (#462).
+      // Live and reopened sessions keep their own model and thinking level
+      // (#462). A pin in today's agent file only applies to a new spawn.
       // Otherwise the parent's provider wins a tie, so a subagent of a session on
-      // one login stays on it; a model taken in place of the one asked for (its
-      // provider has no sign-in here, or only its Claude family is available,
+      // one login stays on it; a model taken in place of the one asked for (a
+      // Claude provider stood in, or only its Claude family is available,
       // e.g. through Claude Code) is said at the start of the result.
-      let model = reopenOptions ? undefined : ctx.model;
+      const resuming = !!(params.resume || reopenOptions);
+      let model = resuming ? undefined : ctx.model;
       let modelNote = "";
-      if (resolvedConfig.modelInput && !reopenOptions) {
+      if (resolvedConfig.modelInput && !resuming) {
         const resolved = resolveModel(resolvedConfig.modelInput, ctx.modelRegistry, { prefer: ctx.model?.provider, family: true });
         if (typeof resolved === "string") {
-          if (resolvedConfig.modelFromParams) return textResult(resolved);
-          // config-specified: fall back to the parent's model, and say so
+          if (resolvedConfig.modelFromParams || resolvedConfig.modelInput.includes("/")) return textResult(resolved);
+          // Unqualified default: fall back to the parent's model, and say so
           if (ctx.model) modelNote = `Note: no model "${resolvedConfig.modelInput}" is available here, so this ran on the session's model, ${ctx.model.provider}/${ctx.model.id}.\n\n`;
         } else {
           model = resolved;
@@ -2099,7 +2098,7 @@ Terse command-style prompts produce shallow, generic work.
       if (scopeVerdict.kind === "error") return textResult(scopeVerdict.message);
       if (scopeVerdict.kind === "warn") ctx.ui.notify(scopeVerdict.message, "warning");
 
-      const thinking = reopenOptions ? undefined : resolvedConfig.thinking;
+      const thinking = resuming ? undefined : resolvedConfig.thinking;
       const inheritContext = resolvedConfig.inheritContext;
       const runInBackground = resolvedConfig.runInBackground;
       const isolated = resolvedConfig.isolated;
@@ -2131,7 +2130,7 @@ Terse command-style prompts produce shallow, generic work.
       // effective values the moment a session reports them.
       const { modelName, modelId } = model ? describeModel(model) : { modelName: undefined, modelId: undefined };
       // What the caller SPELLED, kept only if it resolved to a different model
-      // (a Claude family stand-in, a provider with no sign-in). Model input is fuzzy — `"haiku"` and
+      // (a Claude family stand-in, a different Claude login). Model input is fuzzy — `"haiku"` and
       // `"anthropic/claude-haiku-4-5"` are the same model — so comparing the two
       // strings would disclose an override that never happened. A spelling that
       // resolves to nothing is still worth disclosing: it cannot have taken effect.
@@ -2140,7 +2139,7 @@ Terse command-style prompts produce shallow, generic work.
         const resolvedAsked = resolveModel(asked, ctx.modelRegistry, { prefer: ctx.model?.provider, family: true });
         if (typeof resolvedAsked === "string") return asked;
         return resolvedAsked.provider === model?.provider && resolvedAsked.id === model?.id ? undefined : asked;
-      })(resolvedConfig.modelFromParams ? resolvedConfig.modelInput : undefined);
+      })(!resuming && resolvedConfig.modelFromParams ? resolvedConfig.modelInput : undefined);
       const effectiveMaxTurns = normalizeMaxTurns(resolvedConfig.maxTurns ?? getDefaultMaxTurns());
       const agentInvocation: AgentInvocation = {
         modelName,
@@ -3674,9 +3673,7 @@ Terse command-style prompts produce shallow, generic work.
     if (!registry) return label;
     // resolved as a spawn resolves the pin (the Claude family step, the parent's login first)
     const resolved = resolveModel(cfg.model, registry, { prefer: parentProvider, family: true });
-    // Configured but unresolvable: the runtime silently falls back to the parent
-    // model, so flag it (and the fallback) rather than hiding the config.
-    if (typeof resolved === "string") return `${label} (unavailable, fallback: inherit)`;
+    if (typeof resolved === "string") return cfg.model.includes("/") ? `${label} (unavailable)` : `${label} (unavailable, fallback: inherit)`;
     // Surface what it actually resolved to when that differs from the config —
     // e.g. a provider fallback or a looser version pin. Cosmetic separator/date
     // differences are normalized away so an effectively-identical match stays quiet.
