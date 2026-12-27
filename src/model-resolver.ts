@@ -123,15 +123,20 @@ export function resolveModel(
   const candidates = portable ? available.filter(m => claudeCode(m.provider)) : own;
   const query = normalize(bare);
 
-  // Prefer the requested version (including a dated snapshot) to a fuzzy neighbour.
-  if (options.family && family && /\d/.test(bare)) {
-    const same = candidates.filter(m => {
+  // A portable pin can also use an exact OpenRouter id. Consider all listed
+  // versions together before asking Claude Code or trying a fuzzy neighbour.
+  const askVersion = options.family && family && /\d/.test(bare);
+  if (portable || askVersion) {
+    const same = (portable ? available : candidates).filter(m => {
+      if (portable && !claudeCode(m.provider)) return m.provider === "openrouter" && m.id === bare;
       const id = normalize(m.id);
       return id === query || (id.startsWith(query) && /^-\d{8}$/.test(id.slice(query.length)));
     });
     const pick = same.find(m => m.provider === options.prefer) ?? same[0];
     const found = pick && registry.find(pick.provider, pick.id);
     if (found) return found;
+  }
+  if (askVersion) {
     const answer = modelAsker?.({ id: bare, provider: named, prefer: options.prefer });
     if (answer && (named === undefined || answer.provider === named || (portable && claudeCode(answer.provider)))) return answer;
   }
@@ -139,12 +144,6 @@ export function resolveModel(
   const match = fuzzy(query, candidates, options.prefer, named === undefined);
   if (match) {
     const found = registry.find(match.provider, match.id);
-    if (found) return found;
-  }
-  // The fork also supports an exact Anthropic id listed by OpenRouter.
-  if (portable) {
-    const gateway = available.find(m => m.provider === "openrouter" && m.id === bare);
-    const found = gateway && registry.find(gateway.provider, gateway.id);
     if (found) return found;
   }
   if (options.family && family) {

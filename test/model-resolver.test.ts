@@ -362,6 +362,24 @@ describe("a Claude model with no sign-in of its own, on a Claude Code login", ()
       { id: "claude-haiku-4-5-20251001", name: "Haiku 4.5", provider: "claude-code" },
     ];
 
+    const gateway = { id: "claude-opus-4-1", name: "Opus 4.1", provider: "openrouter" };
+
+    it("takes an exact OpenRouter id before a fuzzy Claude Code neighbour", () => {
+      expect(resolveModel("anthropic/claude-opus-4-1", registry([...LIST, gateway]))).toEqual(gateway);
+    });
+
+    it("takes a listed portable version before asking another provider", () => {
+      setModelAsker(() => { throw new Error("asked despite a listed exact id"); });
+      expect(resolveModel("anthropic/claude-opus-4-1", registry([...LIST, gateway]), { family: true, prefer: "claude-code" })).toEqual(gateway);
+    });
+
+    it("breaks an exact portable tie in favour of the caller's provider", () => {
+      const local = { ...gateway, provider: "claude-code" };
+      const reg = registry([local, gateway]);
+      expect(resolveModel("anthropic/claude-opus-4-1", reg, { family: true, prefer: "openrouter" })).toEqual(gateway);
+      expect(resolveModel("anthropic/claude-opus-4-1", reg, { family: true, prefer: "claude-code" })).toEqual(local);
+    });
+
     it("asks the providers and runs exactly that id, before any neighbouring version", () => {
       const asked: any[] = [];
       setModelAsker((q) => { asked.push(q); return { provider: "claude-code", id: q.id, name: q.id }; });
