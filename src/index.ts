@@ -2063,17 +2063,16 @@ Terse command-style prompts produce shallow, generic work.
         defaultRunInBackground: getBackgroundByDefault(),
       });
 
-      // Resolve model from agent config first; tool-call params only fill gaps.
-      // A reopen resolves none: runAgent leaves the model and thinking level to
-      // the reopened session, which restores the ones the agent ran with. The
-      // agent file and the parent would both override them (#462).
+      // Live and reopened sessions keep their own model and thinking level
+      // (#462). A pin in today's agent file only applies to a new spawn.
       // Otherwise the parent's provider wins a tie, so a subagent of a session on
       // one login stays on it; a model taken in place of the one asked for (a
       // Claude provider stood in, or only its Claude family is available,
       // e.g. through Claude Code) is said at the start of the result.
-      let model = reopenOptions ? undefined : ctx.model;
+      const resuming = !!(params.resume || reopenOptions);
+      let model = resuming ? undefined : ctx.model;
       let modelNote = "";
-      if (resolvedConfig.modelInput && !reopenOptions) {
+      if (resolvedConfig.modelInput && !resuming) {
         const resolved = resolveModel(resolvedConfig.modelInput, ctx.modelRegistry, { prefer: ctx.model?.provider, family: true });
         if (typeof resolved === "string") {
           if (resolvedConfig.modelFromParams || resolvedConfig.modelInput.includes("/")) return textResult(resolved);
@@ -2099,7 +2098,7 @@ Terse command-style prompts produce shallow, generic work.
       if (scopeVerdict.kind === "error") return textResult(scopeVerdict.message);
       if (scopeVerdict.kind === "warn") ctx.ui.notify(scopeVerdict.message, "warning");
 
-      const thinking = reopenOptions ? undefined : resolvedConfig.thinking;
+      const thinking = resuming ? undefined : resolvedConfig.thinking;
       const inheritContext = resolvedConfig.inheritContext;
       const runInBackground = resolvedConfig.runInBackground;
       const isolated = resolvedConfig.isolated;
@@ -2140,7 +2139,7 @@ Terse command-style prompts produce shallow, generic work.
         const resolvedAsked = resolveModel(asked, ctx.modelRegistry, { prefer: ctx.model?.provider, family: true });
         if (typeof resolvedAsked === "string") return asked;
         return resolvedAsked.provider === model?.provider && resolvedAsked.id === model?.id ? undefined : asked;
-      })(resolvedConfig.modelFromParams ? resolvedConfig.modelInput : undefined);
+      })(!resuming && resolvedConfig.modelFromParams ? resolvedConfig.modelInput : undefined);
       const effectiveMaxTurns = normalizeMaxTurns(resolvedConfig.maxTurns ?? getDefaultMaxTurns());
       const agentInvocation: AgentInvocation = {
         modelName,
