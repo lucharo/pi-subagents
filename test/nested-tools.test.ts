@@ -212,6 +212,14 @@ describe("child-safe nested Agent tools", () => {
     }
   });
 
+  it("does not inherit when a nested agent pins a missing model on a named provider", async () => {
+    writeAgent("pinned", "model: anthropic/missing\n");
+    const [agent] = tools();
+    const result = await execute(agent, { subagent_type: "pinned", description: "find", prompt: "find" });
+    expect(result.content[0].text).toContain("anthropic/allowed");
+    expect(spawnAndWait).not.toHaveBeenCalled();
+  });
+
   it("applies the scopeModels allowlist to a caller-supplied model", async () => {
     writeFileSync(
       join(cwd, ".pi", "settings.json"),

@@ -353,6 +353,35 @@ describe("SubagentScheduler — fire path", () => {
     );
   });
 
+  it("checks the agent file's provider before a scheduled spawn even without a model override", () => {
+    registerAgents(new Map([["pinned", {
+      name: "pinned", displayName: "Pinned", description: "pinned", extensions: false, skills: false,
+      model: "acp-codex/astra", systemPrompt: "pinned", promptMode: "replace" as const,
+    }]]));
+    const job = scheduler.addJob({
+      name: "configured", description: "once", schedule: "+1s", subagent_type: "pinned", prompt: "once",
+    });
+    vi.advanceTimersByTime(1_000);
+    expect(pi.events.emit).toHaveBeenCalledWith("subagents:scheduled", expect.objectContaining({
+      type: "error", jobId: job.id, error: expect.stringContaining("acp-codex/astra"),
+    }));
+    expect(manager.spawn).not.toHaveBeenCalled();
+  });
+
+  it("refuses a scheduled model missing at fire time instead of spawning with another account", () => {
+    const job = scheduler.addJob({
+      name: "pinned", description: "once", schedule: "+1s",
+      subagent_type: "general-purpose", prompt: "once", model: "acp-codex/astra",
+    });
+    ctx.modelRegistry.getAvailable = () => [{ provider: "acp-codex", id: "default", name: "Default" }];
+    vi.advanceTimersByTime(1_000);
+    expect(manager.spawn).not.toHaveBeenCalled();
+    expect(store.get(job.id)?.lastStatus).toBe("error");
+    expect(pi.events.emit).toHaveBeenCalledWith("subagents:scheduled", expect.objectContaining({
+      type: "error", jobId: job.id, error: expect.stringContaining("acp-codex/default"),
+    }));
+  });
+
   it("one-shot fires once and auto-disables", async () => {
     const job = scheduler.addJob({
       name: "soon", description: "once", schedule: "+1s",

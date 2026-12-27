@@ -482,33 +482,21 @@ export function resolveDefaultModel(
   registry: { find(provider: string, modelId: string): Model<any> | undefined; getAvailable?(): Model<any>[] },
   configModel?: string,
 ): Model<any> | undefined {
-  if (configModel) {
-    const slashIdx = configModel.indexOf("/");
-    if (slashIdx !== -1) {
-      const provider = configModel.slice(0, slashIdx);
-      const modelId = configModel.slice(slashIdx + 1);
+  if (!configModel) return parentModel;
+  const slash = configModel.indexOf("/");
+  if (slash === -1 && !claudeFamily(configModel)) return parentModel;
 
-      // Build a set of available model keys for fast lookup
-      const available = registry.getAvailable?.();
-      const availableKeys = available
-        ? new Set(available.map((m: any) => `${m.provider}/${m.id}`))
-        : undefined;
-      const isAvailable = (p: string, id: string) =>
-        !availableKeys || availableKeys.has(`${p}/${id}`);
-
-      const found = registry.find(provider, modelId);
-      if (found && isAvailable(provider, modelId)) return found;
-    }
-    // A Claude model with no sign-in of its own (an agent file's pin reached by
-    // an RPC spawn or a scheduled fire): the same family where one is available,
-    // the parent's provider first, as the Agent tool resolves it
-    const available = registry.getAvailable?.();
-    if (available && claudeFamily(configModel)) {
-      const same = resolveModel(configModel, { find: (p, id) => registry.find(p, id), getAll: () => available, getAvailable: () => available }, { prefer: parentModel?.provider, family: true });
-      if (typeof same !== "string") return same;
-    }
+  const available = registry.getAvailable?.();
+  if (!available && slash !== -1) {
+    const found = registry.find(configModel.slice(0, slash), configModel.slice(slash + 1));
+    if (found) return found;
   }
-
+  const resolved = resolveModel(configModel, {
+    find: (p, id) => registry.find(p, id),
+    getAll: () => available ?? [],
+  }, { prefer: parentModel?.provider, family: true });
+  if (typeof resolved !== "string") return resolved;
+  if (slash !== -1) throw new Error(resolved);
   return parentModel;
 }
 

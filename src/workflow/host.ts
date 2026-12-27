@@ -335,15 +335,14 @@ export function createWorkflowHost(deps: WorkflowHostOptions): WorkflowHost {
 
       // Same precedence as the Agent tool: the caller's model wins, the agent
       // definition's is next, and the parent's is the floor. A model the script
-      // named and we cannot resolve is an error; one the definition named falls
-      // back to the parent silently, because the script never asked for it.
+      // named and we cannot resolve is an error; only an unqualified default can inherit.
       let model = ctx.model;
       const config = getAgentConfig(dispatch.type);
       const modelInput = request.model ?? config?.model;
       if (modelInput !== undefined) {
         const resolved = resolveModel(modelInput, ctx.modelRegistry, { prefer: ctx.model?.provider, family: request.model === undefined });
         if (typeof resolved === "string") {
-          if (request.model !== undefined) return { ok: false, error: resolved };
+          if (request.model !== undefined || modelInput.includes("/")) return { ok: false, error: resolved };
         } else {
           model = resolved;
         }

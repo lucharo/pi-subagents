@@ -342,7 +342,7 @@ To resolve an agent's Claude model by an id no provider lists (an agent file pin
 pi.events.emit("models:resolve", { id: "claude-opus-4-1", provider: "anthropic", prefer: "claude-code@subscription", reply(model) {} });
 ```
 
-`id` is the bare model id, `provider` the one the input named (if any), `prefer` the parent session's provider. A provider that can run any Claude model id answers once with a `Model` for exactly that id; the first answer wins. thenewcomputer/fluide-plugins' pi-claude-code answers for a Claude Code login (none while that login is known to be signed out). It is asked only after no available provider has the id or a dated snapshot of it, and only for a full id with a version; with no answer, resolution goes on to the fuzzy and Claude-family steps.
+`id` is the bare model id, `provider` the one the input named (if any), `prefer` the parent session's provider. A provider that can run any Claude model id answers once with a `Model` for exactly that id; the first answer is checked against the named provider, with the [Claude exceptions](../README.md#frontmatter-fields). thenewcomputer/fluide-plugins' pi-claude-code answers for a Claude Code login (none while that login is known to be signed out). It is asked only after no eligible provider has the id or a dated snapshot of it, and only for a full id with a version; with no answer, resolution goes on to the fuzzy and Claude-family steps.
 
 ## The manager registry
 

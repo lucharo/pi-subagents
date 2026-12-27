@@ -280,7 +280,7 @@ export function createNestedSubagentTools(context: NestedToolContext): ToolDefin
       if (invocation.modelInput) {
         const resolvedModel = resolveModel(invocation.modelInput, ctx.modelRegistry, { prefer: ctx.model?.provider, family: !invocation.modelFromParams });
         if (typeof resolvedModel === "string") {
-          if (invocation.modelFromParams) return textResult(resolvedModel, true);
+          if (invocation.modelFromParams || invocation.modelInput.includes("/")) return textResult(resolvedModel, true);
         } else {
           model = resolvedModel;
         }
