@@ -2,6 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// By its file: the package itself is mocked below, and the whole of it takes seconds to load.
+import { createEventBus } from "../node_modules/@earendil-works/pi-coding-agent/dist/core/event-bus.js";
 
 const {
   createAgentSession,
@@ -3219,7 +3221,6 @@ describe("agent-runner exclude_extensions", () => {
     const heard: unknown[] = [];
     let otherwise: () => string | undefined | Promise<string | undefined> = async () => "its commands would run here";
     // pi's own bus, which catches what a listener throws
-    const { createEventBus } = await vi.importActual<typeof import("@earendil-works/pi-coding-agent")>("@earendil-works/pi-coding-agent");
     const events = createEventBus();
     events.on("subagents:child-needs", (data: any) => {
       heard.push([data.type, data.parentSessionId]);
