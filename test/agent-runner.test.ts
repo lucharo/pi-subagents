@@ -3218,15 +3218,14 @@ describe("agent-runner exclude_extensions", () => {
   it("subagents:child-needs refuses a child without the named extension, however its agent file left it out", async () => {
     const heard: unknown[] = [];
     let otherwise: () => string | undefined | Promise<string | undefined> = async () => "its commands would run here";
-    const piWithListener = {
-      events: {
-        emit(channel: string, data: any) {
-          if (channel !== "subagents:child-needs") return;
-          heard.push([data.type, data.parentSessionId]);
-          data.needs.push({ extension: "Remote-Shell", otherwise: () => otherwise() });
-        },
-      },
-    } as any;
+    // pi's own bus, which catches what a listener throws
+    const { createEventBus } = await vi.importActual<typeof import("@earendil-works/pi-coding-agent")>("@earendil-works/pi-coding-agent");
+    const events = createEventBus();
+    events.on("subagents:child-needs", (data: any) => {
+      heard.push([data.type, data.parentSessionId]);
+      data.needs.push({ extension: "Remote-Shell", otherwise: () => otherwise() });
+    });
+    const piWithListener = { events } as any;
     const spawner = { ...ctx, sessionManager: { ...ctx.sessionManager, getSessionId: () => "parent" } } as any;
     const spawn = async (agentFile: Parameters<typeof setupAgent>[0], installed = ["remote-shell", "mcp"]) => {
       createAgentSession.mockClear();

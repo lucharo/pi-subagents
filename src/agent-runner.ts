@@ -964,7 +964,10 @@ export const CHILD_NEEDS_EVENT = "subagents:child-needs";
 export interface ChildNeed {
   /** The extension's name, matched as `extensions:` entries are. */
   extension: string;
-  /** Asked only when the child lacks it: the reason the spawn is refused with, or undefined to let the child start. */
+  /**
+   * Asked only when the child lacks it: the reason the spawn is refused with, or undefined to let the child start.
+   * What can fail belongs in here, where a throw refuses the child: pi's event bus catches what the listener itself throws.
+   */
   otherwise: () => string | undefined | Promise<string | undefined>;
 }
 
@@ -989,7 +992,7 @@ function askChildNeeds(
   return request.needs;
 }
 
-/** Refuse a child that lacks an extension a listener said it needs. A listener that cannot say why refuses it too. */
+/** Refuse a child that lacks an extension a listener said it needs. An `otherwise` that throws refuses it too. */
 async function refuseLacking(type: string, needs: ChildNeed[], loaded: Set<string>): Promise<void> {
   for (const need of needs) {
     if (loaded.has(need.extension.toLowerCase())) continue;
