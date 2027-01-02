@@ -6,7 +6,7 @@
  * user-facing surface filters on `isTopLevelAgent`.
  */
 
-import type { AgentRecord } from "../types.js";
+import type { AgentRecord } from "../types.ts";
 
 export interface AgentTreeRow {
   record: AgentRecord;

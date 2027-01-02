@@ -12,7 +12,7 @@
  * `isLive()` says fullscreen, and redraws once when the run ends either way.
  */
 
-import { WORKFLOW_TICK_MS } from "./workflow-card.js";
+import { WORKFLOW_TICK_MS } from "./workflow-card.ts";
 
 interface Card {
   invalidate: () => void;

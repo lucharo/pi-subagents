@@ -13,8 +13,8 @@
  * (live tokens, model, transcript path, tool calls) through `children`.
  */
 
-import { buildPhaseGroups, collapse, displayState, elapsedMs } from "./progress.js";
-import type { WorkflowTask } from "./task.js";
+import { buildPhaseGroups, collapse, displayState, elapsedMs } from "./progress.ts";
+import type { WorkflowTask } from "./task.ts";
 
 /** One tool call a workflow child made, as the snapshot carries it. */
 export interface WorkflowToolCall {

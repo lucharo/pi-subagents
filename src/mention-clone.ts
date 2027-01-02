@@ -63,11 +63,11 @@ import {
   SessionManager,
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
-import { getCacheRetention, installCacheRetention } from "./cache-retention.js";
-import { runInChildSessionContext } from "./child-context.js";
-import { agentMentionReminder } from "./mention.js";
-import { withoutSessionSections } from "./prompts.js";
-import type { SubagentType } from "./types.js";
+import { getCacheRetention, installCacheRetention } from "./cache-retention.ts";
+import { runInChildSessionContext } from "./child-context.ts";
+import { agentMentionReminder } from "./mention.ts";
+import { withoutSessionSections } from "./prompts.ts";
+import type { SubagentType } from "./types.ts";
 
 export interface MentionCloneOptions {
   /** The MAIN session's context — what the spawn is attributed to, and the

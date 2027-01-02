@@ -12,8 +12,8 @@
  * listener reading it off any `subagents:*` event gets two meanings.
  * (`subagents:usage`'s per-message `usage` predates this rule.)
  */
-import type { AgentRecord } from "./types.js";
-import { getLifetimeTotal, type ReportedUsage, toReportedUsage } from "./usage.js";
+import type { AgentRecord } from "./types.ts";
+import { getLifetimeTotal, type ReportedUsage, toReportedUsage } from "./usage.ts";
 
 export interface SubagentInfo {
   id: string;

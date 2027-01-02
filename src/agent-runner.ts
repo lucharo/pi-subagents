@@ -21,23 +21,23 @@ import {
   SessionManager,
   SettingsManager,
 } from "@earendil-works/pi-coding-agent";
-import { abortable } from "./abortable.js";
-import { BUILTIN_TOOL_NAMES, getAgentConfig, getConfig, getMemoryToolNames, getReadOnlyMemoryToolNames, getToolNamesForType } from "./agent-types.js";
-import { getCacheRetention, installCacheRetention } from "./cache-retention.js";
-import { runInChildSessionContext } from "./child-context.js";
-import { buildParentContext, extractText } from "./context.js";
-import { deniedToolNames } from "./custom-agents.js";
-import { DEFAULT_AGENTS } from "./default-agents.js";
-import { detectEnv } from "./env.js";
-import { buildMemoryBlock, buildReadOnlyMemoryBlock } from "./memory.js";
-import { claudeFamily, resolveModel } from "./model-resolver.js";
-import { createNestedSubagentTools, formatChildCompletions, getMaxSubagentDepth, type NestedAgentManager } from "./nested-tools.js";
-import { buildAgentPrompt, hideAllSkills, inheritableParentPrompt, type PromptExtras, type PromptToolInfo, stripLackedToolLines } from "./prompts.js";
-import { preloadSkills } from "./skill-loader.js";
-import { createStructuredCapture, createStructuredOutputTool, structuredRetryPrompt } from "./structured-output.js";
-import type { SubagentType, ThinkingLevel } from "./types.js";
-import type { LifetimeUsage } from "./usage.js";
-import type { CompiledSchema } from "./workflow/json-schema.js";
+import { abortable } from "./abortable.ts";
+import { BUILTIN_TOOL_NAMES, getAgentConfig, getConfig, getMemoryToolNames, getReadOnlyMemoryToolNames, getToolNamesForType } from "./agent-types.ts";
+import { getCacheRetention, installCacheRetention } from "./cache-retention.ts";
+import { runInChildSessionContext } from "./child-context.ts";
+import { buildParentContext, extractText } from "./context.ts";
+import { deniedToolNames } from "./custom-agents.ts";
+import { DEFAULT_AGENTS } from "./default-agents.ts";
+import { detectEnv } from "./env.ts";
+import { buildMemoryBlock, buildReadOnlyMemoryBlock } from "./memory.ts";
+import { claudeFamily, resolveModel } from "./model-resolver.ts";
+import { createNestedSubagentTools, formatChildCompletions, getMaxSubagentDepth, type NestedAgentManager } from "./nested-tools.ts";
+import { buildAgentPrompt, hideAllSkills, inheritableParentPrompt, type PromptExtras, type PromptToolInfo, stripLackedToolLines } from "./prompts.ts";
+import { preloadSkills } from "./skill-loader.ts";
+import { createStructuredCapture, createStructuredOutputTool, structuredRetryPrompt } from "./structured-output.ts";
+import type { SubagentType, ThinkingLevel } from "./types.ts";
+import type { LifetimeUsage } from "./usage.ts";
+import type { CompiledSchema } from "./workflow/json-schema.ts";
 
 /**
  * Tool names registered by THIS extension. Single source of truth so the

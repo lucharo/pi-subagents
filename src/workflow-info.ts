@@ -22,8 +22,8 @@ import {
   type WorkflowAgentEntry,
   type WorkflowEntryState,
   type WorkflowRunStatus,
-} from "./workflow/progress.js";
-import type { WorkflowTask } from "./workflow/task.js";
+} from "./workflow/progress.ts";
+import type { WorkflowTask } from "./workflow/task.ts";
 
 export interface WorkflowInfo {
   id: string;
