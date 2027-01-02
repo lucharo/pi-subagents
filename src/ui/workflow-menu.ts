@@ -15,11 +15,11 @@
  */
 
 import type { ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
-import type { AgentRecord } from "../types.js";
-import { type AgentDetail, agentDetailFromMessages, displayText } from "../workflow/agent-detail.js";
-import { pauseWorkflowTask, resumeWorkflowTask, type WorkflowTask } from "../workflow/task.js";
-import { createViewerKeys } from "./viewer-keys.js";
-import { WORKFLOW_DIALOG_HEIGHT_PCT, WorkflowDialog } from "./workflow-dialog.js";
+import type { AgentRecord } from "../types.ts";
+import { type AgentDetail, agentDetailFromMessages, displayText } from "../workflow/agent-detail.ts";
+import { pauseWorkflowTask, resumeWorkflowTask, type WorkflowTask } from "../workflow/task.ts";
+import { createViewerKeys } from "./viewer-keys.ts";
+import { WORKFLOW_DIALOG_HEIGHT_PCT, WorkflowDialog } from "./workflow-dialog.ts";
 
 /** Everything the menu and the inspector need from the extension around them. */
 export interface WorkflowMenuDeps {

@@ -33,8 +33,8 @@ import {
   visibleWidth,
   wrapTextWithAnsi,
 } from "@earendil-works/pi-tui";
-import { isNumericSettingKey, NUMERIC_SETTING_BOUNDS, type NumericSettingKey, type SettingsScope } from "../settings.js";
-import { formatKeyLabel } from "./viewer-keys.js";
+import { isNumericSettingKey, NUMERIC_SETTING_BOUNDS, type NumericSettingKey, type SettingsScope } from "../settings.ts";
+import { formatKeyLabel } from "./viewer-keys.ts";
 
 /**
  * Rows the page leaves for what pi draws under it — its footer and any

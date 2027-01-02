@@ -49,7 +49,7 @@
 
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import type { WorkflowToolExposureMode } from "../settings.js";
+import type { WorkflowToolExposureMode } from "../settings.ts";
 
 /**
  * The shipped skill, resolved from this module: `src/workflow/` and

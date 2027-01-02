@@ -15,8 +15,8 @@
 
 import { existsSync } from "node:fs";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { resolveSpawnType } from "./agent-types.js";
-import type { AgentRecord, SubagentType } from "./types.js";
+import { resolveSpawnType } from "./agent-types.ts";
+import type { AgentRecord, SubagentType } from "./types.ts";
 
 /** `customType` of the session entry a finished top-level agent appends. */
 export const AGENT_RECORD_ENTRY_TYPE = "subagents:record";

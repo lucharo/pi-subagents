@@ -12,20 +12,20 @@ import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "
 import { join } from "node:path";
 import { type ExtensionAPI, type ExtensionCommandContext, getSettingsListTheme } from "@earendil-works/pi-coding-agent";
 import { Container, type SettingItem, SettingsList, Spacer, Text } from "@earendil-works/pi-tui";
-import { buildNewAgentFile, disableInContent, enableInContent, isEmptyStub, locateAgentFile, personalAgentsDir, projectAgentsDir, serializeAgentFile } from "../agent-file-toggle.js";
-import type { AgentManager } from "../agent-manager.js";
-import { rowDescription, sourceIndicator, sourceLegend } from "../agent-source-badge.js";
-import { BUILTIN_TOOL_NAMES, getAgentConfig, getAllTypes } from "../agent-types.js";
-import type { ModelRegistry } from "../model-resolver.js";
-import { packageNameForPath } from "../package-resources.js";
-import type { SubagentScheduler } from "../schedule.js";
-import { type AgentConfig, type AgentRecord, THINKING_LEVELS } from "../types.js";
-import { isWorktreeIsolationEnabled } from "../worktree.js";
-import { agentTree } from "./agent-tree.js";
-import { formatDuration, getDisplayName } from "./agent-widget.js";
-import { showSchedulesMenu } from "./schedule-menu.js";
-import { selectItem } from "./select-item.js";
-import { showWorkflowsMenu, type WorkflowMenuDeps } from "./workflow-menu.js";
+import { buildNewAgentFile, disableInContent, enableInContent, isEmptyStub, locateAgentFile, personalAgentsDir, projectAgentsDir, serializeAgentFile } from "../agent-file-toggle.ts";
+import type { AgentManager } from "../agent-manager.ts";
+import { rowDescription, sourceIndicator, sourceLegend } from "../agent-source-badge.ts";
+import { BUILTIN_TOOL_NAMES, getAgentConfig, getAllTypes } from "../agent-types.ts";
+import type { ModelRegistry } from "../model-resolver.ts";
+import { packageNameForPath } from "../package-resources.ts";
+import type { SubagentScheduler } from "../schedule.ts";
+import { type AgentConfig, type AgentRecord, THINKING_LEVELS } from "../types.ts";
+import { isWorktreeIsolationEnabled } from "../worktree.ts";
+import { agentTree } from "./agent-tree.ts";
+import { formatDuration, getDisplayName } from "./agent-widget.ts";
+import { showSchedulesMenu } from "./schedule-menu.ts";
+import { selectItem } from "./select-item.ts";
+import { showWorkflowsMenu, type WorkflowMenuDeps } from "./workflow-menu.ts";
 
 export interface AgentsMenuDeps {
   pi: ExtensionAPI;

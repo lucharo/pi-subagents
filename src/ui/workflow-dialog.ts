@@ -52,8 +52,8 @@ import {
   visibleWidth,
   wrapTextWithAnsi,
 } from "@earendil-works/pi-tui";
-import type { AgentDetail, AgentDetailItem } from "../workflow/agent-detail.js";
-import type { WorkflowMeta } from "../workflow/meta.js";
+import type { AgentDetail, AgentDetailItem } from "../workflow/agent-detail.ts";
+import type { WorkflowMeta } from "../workflow/meta.ts";
 import {
   buildPhaseGroups,
   displayState,
@@ -64,9 +64,9 @@ import {
   type WorkflowAgentEntry,
   type WorkflowDisplayState,
   type WorkflowEntry,
-} from "../workflow/progress.js";
-import { SPINNER, type Theme } from "./agent-widget.js";
-import { createViewerKeys, type ViewerKeys } from "./viewer-keys.js";
+} from "../workflow/progress.ts";
+import { SPINNER, type Theme } from "./agent-widget.ts";
+import { createViewerKeys, type ViewerKeys } from "./viewer-keys.ts";
 import {
   ASCII_GLYPHS,
   clampLine,
@@ -80,7 +80,7 @@ import {
   type WorkflowCardLine,
   type WorkflowCardSegment,
   type WorkflowCardTask,
-} from "./workflow-card.js";
+} from "./workflow-card.ts";
 
 /** Fallback width when the caller does not know the terminal's. */
 const DEFAULT_WIDTH = 80;

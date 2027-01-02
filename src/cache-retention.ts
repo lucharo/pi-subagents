@@ -5,7 +5,7 @@
 // frontmatter > the `cacheRetention` setting > pi's own default.
 
 import type { AgentSession } from "@earendil-works/pi-coding-agent";
-import type { CacheRetentionSetting } from "./types.js";
+import type { CacheRetentionSetting } from "./types.ts";
 
 let cacheRetention: CacheRetentionSetting = "inherit";
 

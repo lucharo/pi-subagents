@@ -14,7 +14,7 @@
 
 import type { AgentSession } from "@earendil-works/pi-coding-agent";
 import { stripTerminalSequences } from "@earendil-works/pi-tui";
-import { extractText } from "../context.js";
+import { extractText } from "../context.ts";
 
 type AgentMessage = AgentSession["messages"][number];
 

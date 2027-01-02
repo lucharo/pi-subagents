@@ -21,7 +21,7 @@
  *   is pending and returns it as an entry that continues the run.
  */
 
-import type { NotificationDetails } from "./types.js";
+import type { NotificationDetails } from "./types.ts";
 
 /** How long an idle parent's notification is held before it is sent. */
 export const NOTIFICATION_HOLD_MS = 200;

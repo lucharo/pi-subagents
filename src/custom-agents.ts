@@ -5,14 +5,14 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { getAgentDir, parseFrontmatter } from "@earendil-works/pi-coding-agent";
-import { BUILTIN_TOOL_NAMES } from "./agent-types.js";
+import { BUILTIN_TOOL_NAMES } from "./agent-types.ts";
 import {
   isPackageResourceExcluded,
   MAX_PACKAGE_RESOURCE_BYTES,
   packageAgentDirs,
   packageAgentFiles,
-} from "./package-resources.js";
-import type { AgentConfig, IsolationMode, MemoryScope, ThinkingLevel } from "./types.js";
+} from "./package-resources.ts";
+import type { AgentConfig, IsolationMode, MemoryScope, ThinkingLevel } from "./types.ts";
 
 /**
  * The one thing a declared `name:` may not contain, matching Claude Code

@@ -16,28 +16,28 @@ import { isAbsolute, join } from "node:path";
 import { type AgentSession, defineTool, type ExtensionAPI, type ExtensionCommandContext, type ExtensionContext, getAgentDir } from "@earendil-works/pi-coding-agent";
 import { Container, isKeyRelease, matchesKey, type ScrollViewScrollbar, type SettingItem, Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
-import { abortable } from "./abortable.js";
-import { hasAgentBadge, renderAgentName } from "./agent-color.js";
-import { AgentManager, isTopLevelAgent, stalledMessage } from "./agent-manager.js";
-import { AGENT_RECORD_ENTRY_TYPE, type AgentRecordEntryData, agentRecordEntryData, findAgentRecordEntry, reopenTarget } from "./agent-record-entry.js";
-import { forgetRunPromptOptions, getAgentConversation, getDefaultMaxTurns, getGraceTurns, getRememberAgents, normalizeMaxTurns, resolveEffectiveMaxTurns, SUBAGENT_TOOL_NAMES, setDefaultMaxTurns, setGraceTurns, setRememberAgents, steerAgent, trackRunPromptOptions } from "./agent-runner.js";
-import { formatAgentTypeList, getAgentConfig, getAvailableTypes, getConfig, getFallbackSubagent, getModelLabelFromConfig, getToolDescriptionMode, isDefaultsDisabled, NO_FALLBACK, registerAgents, resolveSpawnType, resolveType, setDefaultsDisabled, setFallbackSubagent, setToolDescriptionMode } from "./agent-types.js";
-import { getCacheRetention, setCacheRetention } from "./cache-retention.js";
-import { inChildSessionContext } from "./child-context.js";
-import { CompletionOutbox, NOTIFICATION_HOLD_MS } from "./completion-outbox.js";
-import { type RpcHandle, registerRpcHandlers } from "./cross-extension-rpc.js";
-import { loadCustomAgents } from "./custom-agents.js";
-import { GroupJoinManager } from "./group-join.js";
-import { isolationParam, resolveAgentInvocationConfig, resolveJoinMode } from "./invocation-config.js";
-import { describeMention, handleBase, isReservedHandle, parseMention, resolveHandleToType, stripAgentPrefix } from "./mention.js";
-import { runMentionClone } from "./mention-clone.js";
-import { describeModel, type ModelRegistry, resolveModel, setModelAsker, substitutionNote } from "./model-resolver.js";
-import { checkModelScope, isScopeModelsEnabled, setScopeModelsEnabled } from "./model-scope.js";
-import { getMaxSubagentDepth, setMaxSubagentDepth } from "./nested-tools.js";
-import { createOutputFilePath, durableRunDir, ensureOutputFile, getOutputTranscriptDefault, readTranscriptMessages, sessionTaskDir, setOutputTranscriptDefault, streamToOutputFile, writeInitialEntry } from "./output-file.js";
-import { getPackageAgentsGate, getPackageWorkflowsGate, invalidatePackageCache, seedProjectTrust, setPackageAgentsGate, setPackageWorkflowsGate, setProjectTrusted } from "./package-resources.js";
-import { SubagentScheduler } from "./schedule.js";
-import { resolveStorePath, ScheduleStore } from "./schedule-store.js";
+import { abortable } from "./abortable.ts";
+import { hasAgentBadge, renderAgentName } from "./agent-color.ts";
+import { AgentManager, isTopLevelAgent, stalledMessage } from "./agent-manager.ts";
+import { AGENT_RECORD_ENTRY_TYPE, type AgentRecordEntryData, agentRecordEntryData, findAgentRecordEntry, reopenTarget } from "./agent-record-entry.ts";
+import { forgetRunPromptOptions, getAgentConversation, getDefaultMaxTurns, getGraceTurns, getRememberAgents, normalizeMaxTurns, resolveEffectiveMaxTurns, SUBAGENT_TOOL_NAMES, setDefaultMaxTurns, setGraceTurns, setRememberAgents, steerAgent, trackRunPromptOptions } from "./agent-runner.ts";
+import { formatAgentTypeList, getAgentConfig, getAvailableTypes, getConfig, getFallbackSubagent, getModelLabelFromConfig, getToolDescriptionMode, isDefaultsDisabled, NO_FALLBACK, registerAgents, resolveSpawnType, resolveType, setDefaultsDisabled, setFallbackSubagent, setToolDescriptionMode } from "./agent-types.ts";
+import { getCacheRetention, setCacheRetention } from "./cache-retention.ts";
+import { inChildSessionContext } from "./child-context.ts";
+import { CompletionOutbox, NOTIFICATION_HOLD_MS } from "./completion-outbox.ts";
+import { type RpcHandle, registerRpcHandlers } from "./cross-extension-rpc.ts";
+import { loadCustomAgents } from "./custom-agents.ts";
+import { GroupJoinManager } from "./group-join.ts";
+import { isolationParam, resolveAgentInvocationConfig, resolveJoinMode } from "./invocation-config.ts";
+import { describeMention, handleBase, isReservedHandle, parseMention, resolveHandleToType, stripAgentPrefix } from "./mention.ts";
+import { runMentionClone } from "./mention-clone.ts";
+import { describeModel, type ModelRegistry, resolveModel, setModelAsker, substitutionNote } from "./model-resolver.ts";
+import { checkModelScope, isScopeModelsEnabled, setScopeModelsEnabled } from "./model-scope.ts";
+import { getMaxSubagentDepth, setMaxSubagentDepth } from "./nested-tools.ts";
+import { createOutputFilePath, durableRunDir, ensureOutputFile, getOutputTranscriptDefault, readTranscriptMessages, sessionTaskDir, setOutputTranscriptDefault, streamToOutputFile, writeInitialEntry } from "./output-file.ts";
+import { getPackageAgentsGate, getPackageWorkflowsGate, invalidatePackageCache, seedProjectTrust, setPackageAgentsGate, setPackageWorkflowsGate, setProjectTrusted } from "./package-resources.ts";
+import { SubagentScheduler } from "./schedule.ts";
+import { resolveStorePath, ScheduleStore } from "./schedule-store.ts";
 import {
   applyAndEmitLoaded,
   applySettings,
@@ -54,11 +54,11 @@ import {
   settingsFilePath,
   type ToolDescriptionMode,
   type WorkflowToolExposureMode,
-} from "./settings.js";
-import { getForegroundOutcomeNote, getStatusNote, partialOutputSuffix } from "./status-note.js";
-import { toSubagentInfo } from "./subagent-info.js";
-import { type AgentInvocation, type AgentMentionMode, type AgentRecord, type CacheRetentionSetting, type JoinMode, type NotificationDetails, type SubagentType, THINKING_LEVELS, type ViewerMarkdownMode, type WidgetMode } from "./types.js";
-import { createMentionProvider, mentionRoster, type TypeInfo } from "./ui/agent-mention.js";
+} from "./settings.ts";
+import { getForegroundOutcomeNote, getStatusNote, partialOutputSuffix } from "./status-note.ts";
+import { toSubagentInfo } from "./subagent-info.ts";
+import { type AgentInvocation, type AgentMentionMode, type AgentRecord, type CacheRetentionSetting, type JoinMode, type NotificationDetails, type SubagentType, THINKING_LEVELS, type ViewerMarkdownMode, type WidgetMode } from "./types.ts";
+import { createMentionProvider, mentionRoster, type TypeInfo } from "./ui/agent-mention.ts";
 import {
   type AgentActivity,
   type AgentDetails,
@@ -77,29 +77,29 @@ import {
   SPINNER,
   type Theme,
   type UICtx,
-} from "./ui/agent-widget.js";
-import { createAgentsMenu } from "./ui/agents-menu.js";
-import { ConversationViewer, getConversationOverlayOptions, type ViewerBackgroundAction, type ViewerSession } from "./ui/conversation-viewer.js";
-import { FleetList, type FleetUICtx, type FleetWorkflow } from "./ui/fleet-list.js";
-import { createSettingsPage, type SettingsPageDeps } from "./ui/settings-menu.js";
-import { renderWorkflowCard, renderWorkflowEntryCard } from "./ui/workflow-card.js";
-import { WorkflowCardRedraws } from "./ui/workflow-card-redraw.js";
-import { openWorkflowFromFleet, type WorkflowMenuDeps } from "./ui/workflow-menu.js";
-import { getLifetimeCost, getLifetimeTotal, getSessionContextPercent, type LifetimeUsage, PendingUsagePool, toReportedUsage } from "./usage.js";
-import { decideWorkflowCollision, FOREIGN_WORKFLOW_TOOL_NAMES } from "./workflow/collisions.js";
-import { WORKFLOW_ENTRY_TYPE, type WorkflowEntryData, workflowEntryData } from "./workflow/entry.js";
-import { createWorkflowHost } from "./workflow/host.js";
-import { appendJournal, readJournal, type WorkflowJournalEntry } from "./workflow/journal.js";
-import { extractMeta, type WorkflowMeta, workflowCallName } from "./workflow/meta.js";
-import { elapsedMs } from "./workflow/progress.js";
-import { runWorkflow } from "./workflow/runtime.js";
-import { resolveWorkflowScript } from "./workflow/saved.js";
-import { type WorkflowChildInfo, type WorkflowToolCall, workflowSnapshot } from "./workflow/snapshot.js";
-import { completeWorkflowTask, createWorkflowTask, failWorkflowTask, formatSettledEarly, formatWorkflowNotification, resolveResumeTarget, startsLiveAgent, stopWorkflowTask, updateWorkflowProgressBatch, type WorkflowTask, workflowHandoff, workflowResultText, workflowRunId, workflowStalled } from "./workflow/task.js";
-import { workflowToolDescription } from "./workflow/tool-description.js";
-import { toWorkflowDetail, toWorkflowInfo, workflowArgs, workflowResult } from "./workflow-info.js";
-import { isWorktreeIsolationEnabled, setWorktreeIsolationEnabled } from "./worktree.js";
-import { escapeXml } from "./xml.js";
+} from "./ui/agent-widget.ts";
+import { createAgentsMenu } from "./ui/agents-menu.ts";
+import { ConversationViewer, getConversationOverlayOptions, type ViewerBackgroundAction, type ViewerSession } from "./ui/conversation-viewer.ts";
+import { FleetList, type FleetUICtx, type FleetWorkflow } from "./ui/fleet-list.ts";
+import { createSettingsPage, type SettingsPageDeps } from "./ui/settings-menu.ts";
+import { renderWorkflowCard, renderWorkflowEntryCard } from "./ui/workflow-card.ts";
+import { WorkflowCardRedraws } from "./ui/workflow-card-redraw.ts";
+import { openWorkflowFromFleet, type WorkflowMenuDeps } from "./ui/workflow-menu.ts";
+import { getLifetimeCost, getLifetimeTotal, getSessionContextPercent, type LifetimeUsage, PendingUsagePool, toReportedUsage } from "./usage.ts";
+import { decideWorkflowCollision, FOREIGN_WORKFLOW_TOOL_NAMES } from "./workflow/collisions.ts";
+import { WORKFLOW_ENTRY_TYPE, type WorkflowEntryData, workflowEntryData } from "./workflow/entry.ts";
+import { createWorkflowHost } from "./workflow/host.ts";
+import { appendJournal, readJournal, type WorkflowJournalEntry } from "./workflow/journal.ts";
+import { extractMeta, type WorkflowMeta, workflowCallName } from "./workflow/meta.ts";
+import { elapsedMs } from "./workflow/progress.ts";
+import { runWorkflow } from "./workflow/runtime.ts";
+import { resolveWorkflowScript } from "./workflow/saved.ts";
+import { type WorkflowChildInfo, type WorkflowToolCall, workflowSnapshot } from "./workflow/snapshot.ts";
+import { completeWorkflowTask, createWorkflowTask, failWorkflowTask, formatSettledEarly, formatWorkflowNotification, resolveResumeTarget, startsLiveAgent, stopWorkflowTask, updateWorkflowProgressBatch, type WorkflowTask, workflowHandoff, workflowResultText, workflowRunId, workflowStalled } from "./workflow/task.ts";
+import { workflowToolDescription } from "./workflow/tool-description.ts";
+import { toWorkflowDetail, toWorkflowInfo, workflowArgs, workflowResult } from "./workflow-info.ts";
+import { isWorktreeIsolationEnabled, setWorktreeIsolationEnabled } from "./worktree.ts";
+import { escapeXml } from "./xml.ts";
 
 // ---- Shared helpers ----
 
