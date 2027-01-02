@@ -2,6 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// By its file: the package itself is mocked below, and the whole of it takes seconds to load.
+import { createEventBus } from "../node_modules/@earendil-works/pi-coding-agent/dist/core/event-bus.js";
 
 const {
   createAgentSession,
@@ -3215,6 +3217,52 @@ describe("agent-runner exclude_extensions", () => {
     expect(lastToolsPassed()).not.toContain("mcp_tool");
   });
 
+  it("subagents:child-needs refuses a child without the named extension, however its agent file left it out", async () => {
+    const heard: unknown[] = [];
+    let otherwise: () => string | undefined | Promise<string | undefined> = async () => "its commands would run here";
+    // pi's own bus, which catches what a listener throws
+    const events = createEventBus();
+    events.on("subagents:child-needs", (data: any) => {
+      heard.push([data.type, data.parentSessionId]);
+      data.needs.push({ extension: "Remote-Shell", otherwise: () => otherwise() });
+    });
+    const piWithListener = { events } as any;
+    const spawner = { ...ctx, sessionManager: { ...ctx.sessionManager, getSessionId: () => "parent" } } as any;
+    const spawn = async (agentFile: Parameters<typeof setupAgent>[0], installed = ["remote-shell", "mcp"]) => {
+      createAgentSession.mockClear();
+      createAgentSession.mockResolvedValue({ session: createSession("OK").session });
+      withExtensions(Object.fromEntries(installed.map((n) => [`/ext/${n}.ts`, [`${n}_tool`]])));
+      setupAgent(agentFile);
+      await runAgent(spawner, "general-purpose", "go", { pi: piWithListener });
+    };
+    const refused = "Agent 'general-purpose' was not started: its commands would run here";
+
+    await spawn({ extensions: true });
+    expect(createAgentSession).toHaveBeenCalledTimes(1);
+    for (const agentFile of [
+      { extensions: true, isolated: true },
+      { extensions: false },
+      { extensions: ["mcp"] },
+      { extensions: true, excludeExtensions: ["remote-shell"] },
+    ] as Parameters<typeof setupAgent>[0][]) {
+      await expect(spawn(agentFile)).rejects.toThrow(refused);
+      expect(createAgentSession).not.toHaveBeenCalled();
+    }
+    // Inherited in full, but it did not load.
+    await expect(spawn({ extensions: true }, ["mcp"])).rejects.toThrow(refused);
+    expect(heard).toEqual(Array(6).fill(["general-purpose", "parent"]));
+
+    // The listener has nothing against it: the child starts.
+    otherwise = () => undefined;
+    await spawn({ extensions: false });
+    expect(createAgentSession).toHaveBeenCalledTimes(1);
+
+    // It cannot say: no child.
+    otherwise = async () => { throw new Error("not known"); };
+    await expect(spawn({ extensions: false })).rejects.toThrow("not known");
+    expect(createAgentSession).not.toHaveBeenCalled();
+  });
+
   it("subagents:child-resources names the session that starts the child, and none when its context has no session id", async () => {
     const heard: (string | undefined)[] = [];
     const piWithListener = { events: { emit(channel: string, data: any) { if (channel === "subagents:child-resources") heard.push(data.parentSessionId); } } } as any;
@@ -3341,7 +3389,7 @@ describe("agent-runner exclude_extensions", () => {
     createAgentSession.mockResolvedValue({ session: createSession("OK").session });
     setupAgent({ extensions: true });
     await runAgent(ctx, "general-purpose", "go", { pi: { events: { emit } } as any, isolated: true });
-    expect(emit).not.toHaveBeenCalled();
+    expect(emit.mock.calls.map(([channel]) => channel)).toEqual(["subagents:child-needs"]);
   });
 
   it("exclude matches case-insensitively", async () => {

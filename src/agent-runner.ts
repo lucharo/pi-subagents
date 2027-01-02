@@ -957,6 +957,50 @@ export function askChildResources(
   return Object.keys(out).length ? out : undefined;
 }
 
+/** Event other extensions listen on to name an extension a child must not start without. */
+export const CHILD_NEEDS_EVENT = "subagents:child-needs";
+
+/** An extension a child must have loaded, and why it does not start without it. */
+export interface ChildNeed {
+  /** The extension's name, matched as `extensions:` entries are. */
+  extension: string;
+  /**
+   * Asked only when the child lacks it: the reason the spawn is refused with, or undefined to let the child start.
+   * What can fail belongs in here, where a throw refuses the child: pi's event bus catches what the listener itself throws.
+   */
+  otherwise: () => string | undefined | Promise<string | undefined>;
+}
+
+/**
+ * Payload of {@link CHILD_NEEDS_EVENT}, asked before every child, isolated ones too: listeners add to `needs`.
+ * `type` and `parentSessionId` are read-only, as in {@link ChildResourcesRequest}.
+ */
+export interface ChildNeedsRequest {
+  type: string;
+  needs: ChildNeed[];
+  parentSessionId?: string;
+}
+
+/** Ask listeners on the parent's `pi.events` what a child must not start without. */
+function askChildNeeds(
+  pi: { events?: { emit(channel: string, data: unknown): void } } | undefined,
+  type: string,
+  parentSessionId?: string,
+): ChildNeed[] {
+  const request: ChildNeedsRequest = { type, needs: [], ...(parentSessionId ? { parentSessionId } : {}) };
+  pi?.events?.emit(CHILD_NEEDS_EVENT, request);
+  return request.needs;
+}
+
+/** Refuse a child that lacks an extension a listener said it needs. An `otherwise` that throws refuses it too. */
+async function refuseLacking(type: string, needs: ChildNeed[], loaded: Set<string>): Promise<void> {
+  for (const need of needs) {
+    if (loaded.has(need.extension.toLowerCase())) continue;
+    const reason = await need.otherwise();
+    if (reason) throw new Error(`Agent '${type}' was not started: ${reason}`);
+  }
+}
+
 // The `promptNote` appended to each child's prompt, by the child's session id. A nested child inherits its parent's
 // prompt, which ends that parent's own text with the parent's note ("switch the app tool group on…"); that note may not
 // hold for the child, which gets its own, so `withoutOwnNote` takes it out first. On globalThis, so a child that
@@ -1128,6 +1172,7 @@ export async function runAgent(
   let parentSessionId: string | undefined;
   try { parentSessionId = ctx.sessionManager?.getSessionId?.() || undefined; } catch { parentSessionId = undefined; }
   const hooked = isolated ? undefined : askChildResources(options.pi, type, config, ownToolNames, childKeepsTool, parentSessionId);
+  const needs = askChildNeeds(options.pi, type, parentSessionId);
   // Resolve extensions/skills: isolated overrides to false
   const extensions = isolated ? false : config.extensions;
   // Nulling excludes under isolated also suppresses the orphaned-exclude warning —
@@ -1478,6 +1523,7 @@ export async function runAgent(
       .extensions.filter((e) => e.path !== `<inline:${SCOPE_GATE_NAME}>`)
       .flatMap((e) => extensionCanonicalNames(e.path)),
   );
+  await refuseLacking(type, needs, loadedNames);
   const unrecognized = agentConfig?.builtinToolNames?.filter((n) => !BUILTIN_TOOL_NAMES.includes(n)) ?? [];
   const unmatched = [...extNames].filter((n) => !loadedNames.has(n));
   // `extensions: false` and `isolated` load nothing, so `loadedNames` is empty then.

@@ -1002,6 +1002,18 @@ The child starts later in the same async call as the emit, so a listener that ha
 
 A nested child (an agent with `allowed_subagents` spawning its own) is asked on the top-level session's bus as well: the top-level session's listeners decide for the whole tree, since a child loads its extensions from the same packages.
 
+### Refusing a child that lacks an extension: `subagents:child-needs`
+
+Before every spawn, `isolated` ones too, pi-subagents emits `subagents:child-needs` on the same bus. A listener names an extension the child must not start without, for instance one that moves the session's commands to another computer: without it, the child's `bash` would run on this one.
+
+| Field | Default | What a listener does |
+|-------|---------|----------------------|
+| `type` | the agent type | read only |
+| `parentSessionId` | — | read only, as above |
+| `needs` | `[]` | adds `{ extension, otherwise }`: `extension` is a name, matched as `extensions:` entries are; `otherwise()` gives the reason, or a promise of it |
+
+Once the child's extensions are loaded, and before its session is made, each `extension` it lacks is looked up: `otherwise()` is called, and a reason refuses the spawn ("Agent 'x' was not started: …"). `undefined` lets the child start, and an `otherwise()` that throws refuses it. Name the extension first and do what can fail in `otherwise()`: pi's event bus catches and logs what a listener throws, so a listener that throws before it adds its need is not heard. It makes no difference why the extension is missing: `isolated: true`, `extensions: false`, a list without it, `exclude_extensions:`, or a load that failed.
+
 Separately, an append-mode child no longer reads the parent's tool lines and rule bullets for tools it does not have: the inherited `<tools>` lines and the `<rules>` bullets contributed only by parent tools missing from the child's active set are dropped, judged again whenever the child's active tools change. Rule bullets are attributed through each tool's `promptGuidelines`; pi's own rules and lines naming no parent tool stay.
 
 ### Workflow fields
